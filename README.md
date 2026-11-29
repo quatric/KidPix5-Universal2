@@ -75,3 +75,11 @@ The template is only read. The build needs about 11 GB free while it runs.
   component removes MacKiev's signature). The first time, macOS asks before
   opening the installer: Control-click it and choose Open, or allow it in
   System Settings > Privacy & Security.
+
+
+---
+
+## Contact
+
+- Email: quatricsoftware@gmail.com
+- Discord: https://discord.gg/GDsUqK498S
