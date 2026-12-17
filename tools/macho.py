@@ -1,5 +1,6 @@
 """Minimal Mach-O x86_64 parser: segments, sections, symbols, function starts,
 dyld rebase/bind opcodes and indirect symbol tables."""
+
 import struct
 
 LC_SEGMENT_64 = 0x19
@@ -87,7 +88,7 @@ class MachO:
     def __init__(self, path):
         raw = open(path, "rb").read()
         off, size = slice_x86_64(raw)
-        self.data = d = raw[off:off + size]
+        self.data = d = raw[off : off + size]
         magic, cpu, sub, ftype, ncmds, sizeofcmds, flags, _ = struct.unpack_from("<IiiIIIII", d, 0)
         assert magic == 0xFEEDFACF and cpu == CPU_TYPE_X86_64
         self.segments, self.sections, self.dylibs = [], [], []
@@ -102,14 +103,18 @@ class MachO:
         for _ in range(ncmds):
             cmd, cmdsize = struct.unpack_from("<II", d, p)
             if cmd == LC_SEGMENT_64:
-                segname = d[p + 8:p + 24].rstrip(b"\0").decode()
-                vmaddr, vmsize, fileoff, filesize, maxprot, initprot, nsects, _ = struct.unpack_from("<QQQQiiII", d, p + 24)
+                segname = d[p + 8 : p + 24].rstrip(b"\0").decode()
+                vmaddr, vmsize, fileoff, filesize, maxprot, initprot, nsects, _ = struct.unpack_from(
+                    "<QQQQiiII", d, p + 24
+                )
                 seg = Segment(segname, vmaddr, vmsize, fileoff, filesize, maxprot, initprot)
                 q = p + 72
                 for _ in range(nsects):
-                    sn = d[q:q + 16].rstrip(b"\0").decode()
-                    gn = d[q + 16:q + 32].rstrip(b"\0").decode()
-                    addr, ssize, soff, align, reloff, nreloc, sflags, r1, r2, _ = struct.unpack_from("<QQIIIIIIII", d, q + 32)
+                    sn = d[q : q + 16].rstrip(b"\0").decode()
+                    gn = d[q + 16 : q + 32].rstrip(b"\0").decode()
+                    addr, ssize, soff, align, reloff, nreloc, sflags, r1, r2, _ = struct.unpack_from(
+                        "<QQIIIIIIII", d, q + 32
+                    )
                     s = Section(gn, sn, addr, ssize, soff, sflags, r1, r2)
                     s.align = align
                     seg.sections.append(s)
@@ -128,12 +133,18 @@ class MachO:
                 self.dic_off, self.dic_size = struct.unpack_from("<II", d, p + 8)
             elif cmd == LC_MAIN:
                 self.entryoff = struct.unpack_from("<Q", d, p + 8)[0]
-            elif cmd in (LC_LOAD_DYLIB, LC_LOAD_WEAK_DYLIB, LC_REEXPORT_DYLIB, LC_LAZY_LOAD_DYLIB, LC_LOAD_UPWARD_DYLIB):
+            elif cmd in (
+                LC_LOAD_DYLIB,
+                LC_LOAD_WEAK_DYLIB,
+                LC_REEXPORT_DYLIB,
+                LC_LAZY_LOAD_DYLIB,
+                LC_LOAD_UPWARD_DYLIB,
+            ):
                 noff = struct.unpack_from("<I", d, p + 8)[0]
-                self.dylibs.append(d[p + noff:p + cmdsize].split(b"\0")[0].decode())
+                self.dylibs.append(d[p + noff : p + cmdsize].split(b"\0")[0].decode())
             elif cmd == LC_ID_DYLIB:
                 noff = struct.unpack_from("<I", d, p + 8)[0]
-                self.install_name = d[p + noff:p + cmdsize].split(b"\0")[0].decode()
+                self.install_name = d[p + noff : p + cmdsize].split(b"\0")[0].decode()
             p += cmdsize
         self.base = next(s.vmaddr for s in self.segments if s.name == "__TEXT")
         self._symbols = None
@@ -161,7 +172,7 @@ class MachO:
         o = self.addr_to_off(addr)
         if o is None:
             return b"\0" * n
-        return self.data[o:o + n]
+        return self.data[o : o + n]
 
     def u64(self, addr):
         return struct.unpack("<Q", self.read(addr, 8))[0]
@@ -185,7 +196,7 @@ class MachO:
             for i in range(self.nsyms):
                 strx, ntype, nsect, ndesc, nvalue = struct.unpack_from("<IBBHQ", d, self.symoff + i * 16)
                 e = d.index(b"\0", self.stroff + strx)
-                out.append((d[self.stroff + strx:e].decode("utf-8", "replace"), ntype, nsect, ndesc, nvalue))
+                out.append((d[self.stroff + strx : e].decode("utf-8", "replace"), ntype, nsect, ndesc, nvalue))
             self._symbols = out
         return self._symbols
 
@@ -434,10 +445,12 @@ class Merged:
         self._nat = [nat for img, sl, nat, rp in self.images]
         for img, sl, nat, rp in self.images:
             ex = img.exports()
-            self._exports.append({n: (fl, a + sl if a is not None else None) for n, (fl, a) in ex.items()
-                                  if n not in nat})
+            self._exports.append(
+                {n: (fl, a + sl if a is not None else None) for n, (fl, a) in ex.items() if n not in nat}
+            )
             bounds = sorted(set(a for a in img.defined_symbols()) | set(a for fl, a in ex.values() if a is not None))
             import bisect
+
             for n, (fl, a) in ex.items():
                 if n in nat and a is not None:
                     j = bisect.bisect_right(bounds, a)
@@ -455,7 +468,9 @@ class Merged:
                     continue
                 ng = Segment(g.name, g.vmaddr + sl, g.vmsize, g.fileoff, g.filesize, g.maxprot, g.initprot)
                 for s in g.sections:
-                    ns = Section(s.segname, s.sectname, s.addr + sl, s.size, s.offset, s.flags, s.reserved1, s.reserved2)
+                    ns = Section(
+                        s.segname, s.sectname, s.addr + sl, s.size, s.offset, s.flags, s.reserved1, s.reserved2
+                    )
                     ns.align, ns.image = s.align, i
                     ng.sections.append(ns)
                     self.sections.append(ns)
@@ -497,6 +512,7 @@ class Merged:
     def hidden_at(self, addr):
         """(native symbol, delta) if addr lies in a definition that stays native."""
         import bisect
+
         k = bisect.bisect_right(self._hidden_lo, addr) - 1
         if k >= 0:
             lo, hi, n = self._hidden[k]
@@ -545,6 +561,7 @@ class Merged:
     # ---- MachO interface ------------------------------------------------
     def _at(self, addr):
         import bisect
+
         k = bisect.bisect_right([r[0] for r in self._ranges], addr) - 1
         if k >= 0:
             lo, hi, i, g = self._ranges[k]
@@ -565,7 +582,7 @@ class Merged:
         i, o = self._at(addr)
         if i is None:
             return b"\0" * n
-        return self._patched[i][o:o + n]
+        return self._patched[i][o : o + n]
 
     def u64(self, addr):
         return struct.unpack("<Q", self.read(addr, 8))[0]
@@ -578,7 +595,7 @@ class Merged:
         if i is None:
             return None
         d = self._patched[i]
-        return d[o:d.index(b"\0", o)].decode("utf-8", "replace")
+        return d[o : d.index(b"\0", o)].decode("utf-8", "replace")
 
     def defined_symbols(self):
         out = {}
@@ -615,6 +632,7 @@ class Merged:
 def tbd_symbols(path):
     """Exported symbol names listed in a text-based stub (.tbd)."""
     import re
+
     text = open(path).read()
     out = set()
     for m in re.finditer(r"(?:symbols|weak-symbols|thread-local-symbols):\s*\[([^\]]*)\]", text):
@@ -633,6 +651,7 @@ def open_image(path):
     if path.endswith(".json"):
         import json
         import subprocess
+
         spec = json.load(open(path))
         libs = []
         for e in spec.get("libs", []):

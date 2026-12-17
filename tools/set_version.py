@@ -7,6 +7,7 @@ Sets CFBundleShortVersionString and CFBundleGetInfoString ("5.0.3 (252)") to
 number there. Where the app reads the short version as a number
 (doubleValue), "5.0.3-U2B" and "5.0.3" both read as 5.0.
 """
+
 import plistlib
 import sys
 
