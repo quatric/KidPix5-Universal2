@@ -6,6 +6,7 @@ Writes <gendir>/image.s (all guest sections; pointer slots as relocations),
 <gendir>/image.c (section table, entry point, ObjC method signatures per function)
 and <gendir>/binds.txt (external symbols the image references).
 """
+
 import bisect
 import json
 import os
@@ -17,9 +18,18 @@ from macho import open_image
 from atoms import atom_labels, CSTRING_SECTS, START_IS_ATOM
 
 # Sections the native ObjC runtime looks up by name keep their names.
-OBJC_KEEP = {"__objc_classlist", "__objc_nlclslist", "__objc_catlist", "__objc_nlcatlist",
-             "__objc_protolist", "__objc_selrefs", "__objc_superrefs",
-             "__objc_protorefs", "__objc_const", "__objc_data"}
+OBJC_KEEP = {
+    "__objc_classlist",
+    "__objc_nlclslist",
+    "__objc_catlist",
+    "__objc_nlcatlist",
+    "__objc_protolist",
+    "__objc_selrefs",
+    "__objc_superrefs",
+    "__objc_protorefs",
+    "__objc_const",
+    "__objc_data",
+}
 ZEROFILL = {"__bss", "__common"}
 
 
@@ -125,7 +135,7 @@ def main():
         def flush_run():
             if run:
                 for j in range(0, len(run), 64):
-                    out.append(" .byte " + ",".join(str(b) for b in run[j:j + 64]))
+                    out.append(" .byte " + ",".join(str(b) for b in run[j : j + 64]))
                 run.clear()
 
         local_set = set(local_strs.get(k, ()))
@@ -166,7 +176,7 @@ def main():
         out.append(".section __TEXT,__const")
         for v, n in sorted(layouts.items(), key=lambda x: x[1]):
             raw = m.read(v, 256)
-            raw = raw[:raw.index(b"\0") + 1] if b"\0" in raw else raw[:1]
+            raw = raw[: raw.index(b"\0") + 1] if b"\0" in raw else raw[:1]
             out.append(f"_x86l_{n}:")
             out.append(" .byte " + ",".join(str(b) for b in raw))
     weak &= externs
@@ -212,11 +222,14 @@ def main():
 
     # Initializers run library by library before the main executable's, as dyld does.
     order = lambda x: (getattr(x, "image", 0) == 0, getattr(x, "image", 0))
-    inits = [(secs.index(x), x.size // 8) for x in sorted((x for x in secs if x.sectname == "__mod_init_func"), key=order)]
+    inits = [
+        (secs.index(x), x.size // 8) for x in sorted((x for x in secs if x.sectname == "__mod_init_func"), key=order)
+    ]
     main_addr = base + m.entryoff
     with open(os.path.join(gen, "image.c"), "w") as fh:
         fh.write('#include "x86.h"\n#include "funcs.h"\n')
         fh.write(f"const unsigned x86_nsecs = {len(secs)};\n")
+
         def secsym(k):
             if secs[k].sectname in ("__objc_classlist", "__objc_catlist", "__objc_nlcatlist", "__objc_nlclslist"):
                 return "0"
@@ -224,6 +237,7 @@ def main():
             if secs[k].sectname in START_IS_ATOM:
                 return f"x86a_{k}_0"
             return f"x86s_{k}_0" if sl else f"x86s_{k}"
+
         for k in range(len(secs)):
             if secsym(k) != "0":
                 fh.write(f"extern u8 {secsym(k)}[];\n")
@@ -244,8 +258,10 @@ def main():
             t = sigs.get(i)
             fh.write(f' "{t[0]}",\n' if t else " 0,\n")
         fh.write("};\n")
-    print(f"{len(secs)} sections, {len(externs)} external symbols, {len(sigs)} method signatures, "
-          f"main=F_{main_addr:x}", file=sys.stderr)
+    print(
+        f"{len(secs)} sections, {len(externs)} external symbols, {len(sigs)} method signatures, main=F_{main_addr:x}",
+        file=sys.stderr,
+    )
 
 
 if __name__ == "__main__":

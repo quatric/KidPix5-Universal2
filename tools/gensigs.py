@@ -8,6 +8,7 @@ function.  Functions with no usable declaration are listed in tools/manual_sigs.
 as "<symbol> <encoding> [native symbol]" and bound by assembly name; a native
 symbol of "-" means there is none (only dead guest code calls it; calls trap).
 """
+
 import json
 import os
 import sys
@@ -124,7 +125,9 @@ def main():
             out.append(f" {{(void *)&::{cname(sym)}, sigof(&::{cname(sym)})}}, /* {sym} */")
     out.append("};")
     out.append("#include <stdio.h>")
-    out.append(f"int main(void) {{ for (int i = 0; i < {len(imports)}; i++) printf(\"%s\\n\", x86_import_sigs[i].sig); }}")
+    out.append(
+        f'int main(void) {{ for (int i = 0; i < {len(imports)}; i++) printf("%s\\n", x86_import_sigs[i].sig); }}'
+    )
     with open(os.path.join(gen, "sigs.mm"), "w") as fh:
         fh.write("\n".join(out) + "\n")
     # Native symbol each import binds to (for the constant table built from the dump).

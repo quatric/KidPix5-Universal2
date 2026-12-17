@@ -6,6 +6,7 @@ The new package gets a hidden choice listed after the existing ones, so
 Installer runs it after them, and the product keeps showing a single
 install step.
 """
+
 import sys
 import xml.etree.ElementTree as ET
 
@@ -21,8 +22,7 @@ def main():
     ET.SubElement(default, "line", {"choice": choice_id})
     choice = ET.SubElement(root, "choice", {"id": choice_id, "visible": "false"})
     ET.SubElement(choice, "pkg-ref", {"id": pid})
-    ref = ET.SubElement(root, "pkg-ref", {"id": pid, "version": ver, "onConclusion": "None",
-                                         "installKBytes": kb})
+    ref = ET.SubElement(root, "pkg-ref", {"id": pid, "version": ver, "onConclusion": "None", "installKBytes": kb})
     ref.text = "#" + fname
     ET.indent(tree, "    ")
     tree.write(path, encoding="utf-8", xml_declaration=True)
